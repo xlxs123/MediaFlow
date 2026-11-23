@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from utils.branding import APP_NAME, APP_VERSION
+from utils.branding import APP_NAME, DATA_VERSION
 
 DEFAULTS = {
     'output_directory': 'E:\\download',
@@ -35,7 +35,7 @@ class ConfigStore:
     def __init__(self, path: str | Path | None = None):
         appdata = Path(os.environ.get('APPDATA', Path.home() / 'AppData' / 'Roaming'))
         # 独立数据空间：稳定版的历史、恢复快照及登录配置不被升级写入。
-        self.data_version = '' if path else APP_VERSION
+        self.data_version = '' if path else DATA_VERSION
         self.path = Path(path) if path else appdata / APP_NAME / self.data_version / 'config.json'
         self.legacy_path = None if path else appdata / 'M3U8 Downloader' / 'config.json'
         # 1.8 只在用户预览、确认之后迁移；启动读取不再静默复制旧配置。

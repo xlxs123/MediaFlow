@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import re
 import uuid
 import threading
@@ -125,9 +124,6 @@ class MainWindow(QMainWindow):
         self.last_error = ''
         self._close_after_download = False
         self._migration_requested = False
-        self._update_dialog = None
-        self._close_after_update = False
-        self._update_startup_allowed = True
         self._progress_state = {}
         self._redactor = Redactor()
         self._request_method = 'GET'
@@ -209,7 +205,6 @@ class MainWindow(QMainWindow):
         self.library_service.paths_moved.connect(self.on_library_paths_moved)
         QTimer.singleShot(0, self.library_service.replay_organization_paths)
         QTimer.singleShot(0, self.detect_tools)
-        QTimer.singleShot(0, self._startup_update_check)
         if self.config_store.error:
             self.append_log(self.config_store.error)
 
@@ -247,10 +242,6 @@ class MainWindow(QMainWindow):
         self.migration_button.setToolTip('先安全关闭当前数据服务，再打开旧版数据迁移、报告与回滚助手。')
         self.migration_button.clicked.connect(self.request_data_migration)
         title_row.addWidget(self.migration_button)
-        self.update_button = QPushButton('更新与版本管理')
-        self.update_button.setToolTip('检查更新、导入本地发布 ZIP，并安全部署到独立版本目录。')
-        self.update_button.clicked.connect(self.show_update_dialog)
-        title_row.addWidget(self.update_button)
         self.about_button = QPushButton('关于')
         self.about_button.clicked.connect(self.show_about)
         title_row.addWidget(self.about_button)
@@ -1832,46 +1823,6 @@ class MainWindow(QMainWindow):
                              quality_preference=self.download_quality.currentData())
         self.config_store.save(self.settings)
 
-    def _create_update_dialog(self):
-        if self._update_dialog is not None and not self._update_dialog.is_closed:
-            return self._update_dialog
-        from core.update_manager import UpdateManager
-        from ui.update_dialog import UpdateDialog
-        config_path = self.config_store.path.resolve()
-        if config_path != ConfigStore().path.resolve():
-            # Private test/config roots keep all update state isolated from real user data.
-            factory = lambda: UpdateManager(state_dir=config_path.parent / 'Updates',
-                current_data_dir=config_path.parent, health_data_root=config_path.parent / 'UpdateHealth')
-        else:
-            factory = UpdateManager
-        dialog = UpdateDialog(factory, self)
-        self._update_dialog = dialog
-        dialog.message.connect(self.append_log)
-        dialog.shutdown_complete.connect(lambda: self._update_dialog_closed(dialog))
-        return dialog
-
-    def show_update_dialog(self):
-        dialog = self._create_update_dialog()
-        dialog.show()
-        return dialog
-
-    def _startup_update_check(self):
-        if (self._close_after_update or self._migration_requested or not self._update_startup_allowed
-                or not self.isVisible()):
-            return
-        config_path = self.config_store.path.resolve()
-        state = (config_path.parent / 'Updates' if config_path != ConfigStore().path.resolve()
-                 else Path(os.environ.get('LOCALAPPDATA', Path.home() / 'AppData/Local')) / 'MediaFlow/Updates-v2')
-        if (state / 'settings.json').is_file():
-            self._create_update_dialog().check_on_startup()
-
-    def _update_dialog_closed(self, dialog):
-        if self._update_dialog is dialog:
-            self._update_dialog = None
-        dialog.deleteLater()
-        if self._close_after_update:
-            QTimer.singleShot(0, self.close)
-
     def request_data_migration(self):
         if self._migration_requested:
             return
@@ -1888,7 +1839,6 @@ class MainWindow(QMainWindow):
         self.close()
 
     def closeEvent(self, event):
-        self._update_startup_allowed = False
         if self._relocation_workers:
             self._close_after_relocation = True
             self.status_label.setText('正在保存整理后的恢复路径，随后退出…')
@@ -1904,12 +1854,6 @@ class MainWindow(QMainWindow):
             self._close_after_download = True
             self.batch_controller.shutdown()
             self.queue.shutdown()
-            event.ignore()
-            return
-        if self._update_dialog is not None and not self._update_dialog.is_closed:
-            self._close_after_update = True
-            self.status_label.setText('正在取消更新操作并等待安全停止，随后退出…')
-            self._update_dialog.shutdown()
             event.ignore()
             return
         if not self.storage_service.is_closed:

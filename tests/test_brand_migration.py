@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from utils.config import ConfigStore, DEFAULTS
-from utils.branding import APP_VERSION
+from utils.branding import DATA_VERSION
 
 
 class BrandMigrationTests(unittest.TestCase):
@@ -30,7 +30,7 @@ class BrandMigrationTests(unittest.TestCase):
         old = self.write('流媒体下载器', {**DEFAULTS, 'Cookie': 'must-not-migrate'})
         original = old.read_bytes()
         store = ConfigStore()
-        self.assertEqual(store.path, self.root / 'MediaFlow' / APP_VERSION / 'config.json')
+        self.assertEqual(store.path, self.root / 'MediaFlow' / DATA_VERSION / 'config.json')
         self.assertEqual(store.load(), DEFAULTS)
         self.assertFalse(store.path.exists())
         self.assertIsNone(store.migrated_from)
@@ -39,7 +39,7 @@ class BrandMigrationTests(unittest.TestCase):
 
     def test_new_config_takes_precedence_without_overwriting_either_file(self):
         old = self.write('流媒体下载器', {'output_directory': 'D:\\old'})
-        new = self.write('MediaFlow/' + APP_VERSION, {'output_directory': 'D:\\new'})
+        new = self.write('MediaFlow/' + DATA_VERSION, {'output_directory': 'D:\\new'})
         before = old.read_bytes(), new.read_bytes()
         store = ConfigStore()
         self.assertEqual(store.load()['output_directory'], 'D:\\new')
@@ -74,7 +74,7 @@ class BrandMigrationTests(unittest.TestCase):
 
     def test_corrupt_modern_config_preserved_without_importing_stale_legacy(self):
         self.write('流媒体下载器', {'output_directory': 'D:\\stale'})
-        path = self.write('MediaFlow/' + APP_VERSION, {})
+        path = self.write('MediaFlow/' + DATA_VERSION, {})
         path.write_bytes(b'{broken')
         store = ConfigStore()
         self.assertEqual(store.load(), DEFAULTS)

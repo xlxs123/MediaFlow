@@ -15,6 +15,6 @@
 Qt 6.11.2 官方完整源码及实际 PySide6 6.11.2、CPython、yt-dlp 和记录的精确依赖源码分发包随独立 Release 提供。完整应用源码与构建脚本允许使用修改后的兼容 Qt/PySide 重建并运行，不限制这种修改所需的调试和逆向工程；官方更新签名不用于阻止运行用户自建的应用。CPython 与 PyInstaller 的许可和分发例外分别位于 `licenses/Python`、`licenses/PyInstaller`。
 
 
-## 2.0.0 签名依赖
+## 本地重建版依赖范围
 
-Ed25519 使用 cryptography 50.0.2，依赖 cffi/pycparser。实际安装分发的许可证随完整发布目录 licenses 下对应 dist-info 一并提供；此依赖只安装于本版独立环境。API依据官方文档：https://cryptography.io/en/50.0.2/hazmat/primitives/asymmetric/ed25519/ 。
+本地重建版已移除应用更新与数字签名模块，不打包原 2.x 的 cryptography、cffi 或 pycparser 依赖。第三方工具保留其原有文件和许可证，不修改厂商文件。

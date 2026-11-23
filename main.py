@@ -6,6 +6,11 @@ import sys
 from pathlib import Path
 
 
+DISABLED_UPDATE_OPTIONS = frozenset((
+    '--update-fetch-worker', '--update-health', '--update-check', '--update-public-check',
+))
+
+
 def _run_interactive(app, window_factory, *, config_store=None, force_migration=False):
     """迁移仅发生在主窗口的异步关闭流程结束、数据目录租约释放之后。"""
     from PySide6.QtCore import QCoreApplication, QEvent
@@ -61,12 +66,10 @@ def _run_interactive(app, window_factory, *, config_store=None, force_migration=
 
 
 def main():
-    if '--update-fetch-worker' in sys.argv:
-        from core.update_transport import worker_main
-        return worker_main()
-    if '--update-health' in sys.argv:
-        from core.update_health import run_health_cli
-        return run_health_cli(sys.argv)
+    if any(argument.split('=', 1)[0] in DISABLED_UPDATE_OPTIONS for argument in sys.argv[1:]):
+        if sys.stderr is not None:
+            print('此本地回退版不包含应用更新或发布签名功能；不支持更新命令。', file=sys.stderr)
+        return 2
     if '--build-info' in sys.argv:
         import json
         from utils.build_info import runtime_identity
@@ -99,9 +102,7 @@ def main():
     organization_check = '--organization-check' in sys.argv
     storage_check = '--storage-check' in sys.argv
     migration_check = '--migration-check' in sys.argv
-    update_check = '--update-check' in sys.argv
-    public_update_check = '--update-public-check' in sys.argv
-    if smoke or discovery_smoke or resolver_smoke or batch_smoke or rou_current_smoke or mediaflow_smoke or browser_environment_smoke or webview2_smoke or webview2_live or browser_profile_smoke or browser_profile_stage or browser_capture_smoke or recovery_acceptance or tool_startup_check or library_check or batch_import_check or tracks_check or organization_check or storage_check or migration_check or update_check or public_update_check:
+    if smoke or discovery_smoke or resolver_smoke or batch_smoke or rou_current_smoke or mediaflow_smoke or browser_environment_smoke or webview2_smoke or webview2_live or browser_profile_smoke or browser_profile_stage or browser_capture_smoke or recovery_acceptance or tool_startup_check or library_check or batch_import_check or tracks_check or organization_check or storage_check or migration_check:
         os.environ.setdefault('QT_QPA_PLATFORM', 'windows' if '--native-smoke' in sys.argv else 'offscreen')
         # 仅测试关闭 GPU 加速，保留 Chromium sandbox、TLS 和网页安全策略。
         os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--disable-gpu')
@@ -117,12 +118,6 @@ def main():
 
     app = QApplication(sys.argv)
     configure_app(app)
-    if public_update_check:
-        from tests.public_update_acceptance import run_public_update_acceptance
-        return run_public_update_acceptance(app, sys.argv)
-    if update_check:
-        from tests.update_acceptance import run_update_acceptance
-        return run_update_acceptance(app, sys.argv)
     if migration_check:
         from tests.migration_acceptance import run_migration_acceptance
         return run_migration_acceptance(app, sys.argv)

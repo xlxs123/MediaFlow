@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import sys
 
-from utils.branding import APP_VERSION
+from utils.branding import APP_VERSION, BUILD_VARIANT
 
 
 DASH_FEATURE_REVISION = 2
@@ -16,13 +16,13 @@ TRACK_FEATURE_REVISION = 1
 ORGANIZATION_FEATURE_REVISION = 1
 STORAGE_FEATURE_REVISION = 1
 MIGRATION_FEATURE_REVISION = 1
-UPDATE_FEATURE_REVISION = 4
+UPDATE_FEATURE_REVISION = 0
 
 
 def source_digest(root):
     root = Path(root)
     paths = [root / 'main.py', root / 'MediaFlow.spec', root / 'native/webview2/Host.cs',
-             root / 'native/recycle/Recycle.cs', root / 'assets/update-channel.json']
+             root / 'native/recycle/Recycle.cs']
     paths += [p for name in ('core', 'ui', 'utils') for p in (root / name).glob('*.py')]
     digest = hashlib.sha256()
     for path in sorted(paths):
@@ -77,30 +77,6 @@ def runtime_identity():
             migration[name] = callable(getattr(importlib.import_module(name), function, None))
         except (ImportError, OSError):
             migration[name] = False
-    update = {}
-    for name, function in (('core.update_manager', 'UpdateManager'),
-                           ('core.update_manifest', 'validate_manifest'), ('core.update_transport', 'fetch'), ('core.update_health', 'health_report')):
-        try:
-            update[name] = callable(getattr(importlib.import_module(name), function, None))
-        except (ImportError, OSError):
-            update[name] = False
-    try:
-        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-        update['ed25519'] = callable(Ed25519PublicKey.from_public_bytes)
-    except ImportError:
-        update['ed25519'] = False
-    try:
-        from core.update_channel import load_channel, key_fingerprint
-        channel = load_channel()
-        channel_state = channel['key_state']
-        channel_identity = {'key_state': channel_state,
-            'source_sha256': hashlib.sha256(channel['source_url'].encode('utf-8')).hexdigest(),
-            'key_fingerprints': {name:key_fingerprint(key) for name,key in channel['trusted_keys'].items()}}
-        update['trusted_channel'] = True
-    except (ImportError, ValueError, OSError, RuntimeError):
-        channel_state = 'invalid'
-        channel_identity = {'key_state': 'invalid', 'source_sha256': '', 'key_fingerprints': {}}
-        update['trusted_channel'] = False
     return {'app_version': APP_VERSION, 'build_id': stamp.get('build_id') or f'{APP_VERSION}-source-{digest[:12]}',
             'source_sha256': digest, 'built_at_utc': stamp.get('built_at_utc', ''),
             'packaged': packaged, 'executable': str(Path(sys.executable).resolve()),
@@ -114,9 +90,10 @@ def runtime_identity():
             'storage_modules': storage, 'storage_module_loaded': all(storage.values()),
             'migration_feature_revision': MIGRATION_FEATURE_REVISION,
             'migration_modules': migration, 'migration_module_loaded': all(migration.values()),
-            'update_feature_revision': UPDATE_FEATURE_REVISION, 'release_channel_state': channel_state,
-            'update_channel': channel_identity,
-            'update_modules': update, 'update_module_loaded': all(update.values())}
+            'local_only': True, 'build_variant': BUILD_VARIANT,
+            'application_signing_enabled': False, 'online_updates_enabled': False,
+            'update_feature_revision': UPDATE_FEATURE_REVISION,
+            'update_modules': {}, 'update_module_loaded': False}
 
 
 def runtime_summary():

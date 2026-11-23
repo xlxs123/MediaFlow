@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from utils.branding import APP_VERSION
+from utils.branding import APP_VERSION, BUILD_VARIANT
 from utils.build_info import DASH_FEATURE_REVISION, source_digest
 
 
@@ -14,9 +14,10 @@ def main():
     now = datetime.now(timezone.utc)
     digest = source_digest(ROOT)
     stamp = {'app_version': APP_VERSION, 'build_id': now.strftime('%Y%m%dT%H%M%SZ') + '-' + digest[:12],
-             'built_at_utc': now.isoformat(), 'source_sha256': digest, 'dash_feature_revision': DASH_FEATURE_REVISION}
+             'built_at_utc': now.isoformat(), 'source_sha256': digest, 'dash_feature_revision': DASH_FEATURE_REVISION,
+             'build_variant': BUILD_VARIANT, 'application_signing_enabled': False, 'online_updates_enabled': False}
     (ROOT / 'assets/build.json').write_text(json.dumps(stamp, indent=2), encoding='utf-8')
-    parts = tuple(int(x) for x in APP_VERSION.split('.')) + (0,)
+    parts = tuple(int(x) for x in APP_VERSION.split('+', 1)[0].split('.')) + (0,)
     path = ROOT / 'assets/version_info.txt'
     import re
     text = path.read_text(encoding='utf-8')
