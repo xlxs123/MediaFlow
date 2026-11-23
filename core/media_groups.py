@@ -194,7 +194,13 @@ def candidate_unavailable_reasons(candidate: MediaCandidate) -> list[str]:
     error = _text(metadata.get('probe_error'))
     if code or error:
         reasons.append(('检测失败：' + code + (' · ' if error else '') + error)[:600])
-    if candidate.media_type not in ('HLS', 'DASH', 'Direct') and not fragment:
+    if candidate.media_type == 'ImagePost':
+        from core.image_post import candidate_plan
+        try:
+            candidate_plan(candidate)
+        except (ValueError, TypeError):
+            reasons.append('图文作品、图片序列或来源关联未通过验证，请重新分析')
+    elif candidate.media_type not in ('HLS', 'DASH', 'Direct') and not fragment:
         reasons.append('下载器无法处理该资源类型，尚未确认完整媒体协议')
     if not candidate.confirmed and not fragment:
         reasons.append('未通过媒体类型验证，请继续播放或重新检测')
@@ -270,7 +276,8 @@ def _freshness(candidate):
 
 
 def _conflict(left, right):
-    return (_flags(left)[:2] != _flags(right)[:2]
+    return ((left.media_type == 'ImagePost') != (right.media_type == 'ImagePost')
+            or _flags(left)[:2] != _flags(right)[:2]
             or _id_conflict(left, right))
 
 

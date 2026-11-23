@@ -7,11 +7,11 @@ VSVersionInfo(
     StringFileInfo([StringTable('080404b0', [
       StringStruct('CompanyName', 'MediaFlow'),
       StringStruct('FileDescription', 'MediaFlow - 无签名本地重建版'),
-      StringStruct('FileVersion', '2.1.0+local.nosign.20261123'),
+      StringStruct('FileVersion', '2.1.0+local.imagepost.20261123'),
       StringStruct('InternalName', 'MediaFlow'),
       StringStruct('OriginalFilename', 'MediaFlow.exe'),
       StringStruct('ProductName', 'MediaFlow'),
-      StringStruct('ProductVersion', '2.1.0+local.nosign.20261123'),
+      StringStruct('ProductVersion', '2.1.0+local.imagepost.20261123'),
       StringStruct('Comments', 'Local reconstruction without application signing or software updates')
     ])]),
     VarFileInfo([VarStruct('Translation', [2052, 1200])])

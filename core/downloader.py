@@ -88,8 +88,13 @@ def validate_filename(filename: str) -> str:
 
 def build_arguments(request: DownloadRequest, *, require_tools=True) -> list[str]:
     request.to_context()
-    if request.download_protocol not in ('', 'HLS', 'DASH', 'Direct'):
+    if request.download_protocol not in ('', 'HLS', 'DASH', 'Direct', 'ImagePost'):
         raise ValueError('不支持的下载协议。')
+    if request.download_protocol == 'ImagePost':
+        from core.image_post import validate_plan
+        validate_plan(request.media_metadata.get('image_post'), expected_page_url=request.url)
+        if request.output_extension not in ('', 'mp4'):
+            raise ValueError('图文合成目前只输出 MP4，请选择 MP4 容器。')
     if not isinstance(request.manifest_text, str):
         raise ValueError('解码清单必须是文本。')
     for manifest_address in (request.transport_url, request.manifest_url):
@@ -103,7 +108,7 @@ def build_arguments(request: DownloadRequest, *, require_tools=True) -> list[str
         raise ValueError('任务恢复总尝试次数必须是 1 到 10 的整数。')
     if type(request.retry_base_delay) not in (int, float) or not 0 <= request.retry_base_delay <= 60:
         raise ValueError('恢复等待基数必须是 0 到 60 秒。')
-    if require_tools and not request.yt_dlp_path:
+    if require_tools and request.download_protocol != 'ImagePost' and not request.yt_dlp_path:
         raise ValueError('未检测到 yt-dlp，请选择 yt-dlp.exe 或先安装 yt-dlp。')
     if not request.output_directory.strip():
         raise ValueError('请选择输出目录。')
@@ -284,6 +289,10 @@ class DownloadWorker(QThread):
         self.completed.emit(result or {'success': False, 'cancelled': True, 'files': [], 'error': ''})
 
     def _run_once(self):
+        if self.request.download_protocol == 'ImagePost':
+            from core.image_post_download import download_image_post
+            return download_image_post(self.request, self.cancel_event, progress=self.progress.emit,
+                                       status=self.status.emit, log=self.log.emit, diagnostic=self.diagnostic.emit)
         redactor = Redactor(self.request.headers, [self.request.url])
         recent = deque(maxlen=300)
         files = []

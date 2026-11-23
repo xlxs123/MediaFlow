@@ -87,11 +87,36 @@ DOM_OBSERVER_SCRIPT = r"""
         if (main >= 0) videos[main].is_main = true;
         const next = document.getElementById('__NEXT_DATA__');
         const next_data = next && next.textContent.length <= 2097152 ? next.textContent : null;
+        // 只取页面实际提供的 JSON 数据，不从所有 img 中猜测图文，也不执行脚本。
+        const image_post_data = [];
+        let photoBytes = 0;
+        const addPhotoData = value => {
+            try {
+                const text = typeof value === 'string' ? value : JSON.stringify(value);
+                if (!text || text.length > 2097152 || photoBytes + text.length > 4194304) return;
+                if (!/(?:aweme_id|awemeId|aweme_detail|awemeDetail|image_post_info|imagePostInfo)/.test(text)) return;
+                image_post_data.push(JSON.parse(text)); photoBytes += text.length;
+            } catch (_) {}
+        };
+        for (const script of document.querySelectorAll('script#RENDER_DATA,script#__NEXT_DATA__,script[type="application/json"]')) {
+            if (image_post_data.length >= 8) break;
+            const text = (script.textContent || '');
+            if (text.length > 2097152) continue;
+            if (script.id === 'RENDER_DATA') {
+                try { addPhotoData(decodeURIComponent(text)); } catch (_) {}
+            } else addPhotoData(text);
+        }
+        for (const key of ['_ROUTER_DATA', '__INITIAL_STATE__', '__SSR_DATA__']) {
+            if (image_post_data.length >= 8) break;
+            try { const descriptor = Object.getOwnPropertyDescriptor(window, key);
+                if (descriptor && 'value' in descriptor) addPhotoData(descriptor.value);
+            } catch (_) {}
+        }
         const performance_resources = performance.getEntriesByType('resource').slice(-128)
             .map(item => ({url: item.name.slice(0, 65536), type: item.initiatorType,
                            duration: item.duration, start_time: item.startTime}));
         return {page_url: location.href, page_title: document.title.slice(0, 512), frame_id: '', timestamp, videos, next_data,
-                performance_resources};
+                performance_resources, image_post_data};
     };
     Object.defineProperty(window, slot, {value: {snapshot}, configurable: true});
 })();

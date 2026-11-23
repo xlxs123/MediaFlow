@@ -216,7 +216,7 @@ class DiscoveryWorker(QThread):
                         key = (candidate.id, fingerprint, request_id, proof_key)
                         parent = service.get(candidate.metadata.get('parent_manifest', ''))
                         from_manifest = bool(parent and parent.confirmed and parent.context_complete)
-                        if (key in attempted or is_verified_resolver(candidate)
+                        if (key in attempted or is_verified_resolver(candidate) or candidate.media_type == 'ImagePost'
                                 or (getattr(candidate, 'video_track', None) and candidate.manifest_text)
                                 or not candidate.context_complete or candidate.drm is True
                                 or candidate.metadata.get('fragment_only') and not progressive

@@ -12,7 +12,7 @@ from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLineEdit, QLabel,
                               QPushButton, QTableWidget, QTableWidgetItem, QHeaderView,
                               QAbstractItemView, QSplitter, QWidget, QCheckBox, QPlainTextEdit, QComboBox, QMessageBox,
-                              QScrollArea, QFrame, QTabWidget)
+                              QScrollArea, QFrame, QTabWidget, QDoubleSpinBox)
 
 from core.browser_observer import BrowserNetworkObserver, capture_body_limit, capture_total_limit
 from core.curl_parser import has_temporary_signature
@@ -86,6 +86,16 @@ def candidate_details(candidate):
         lines.extend(f'{"✓" if item.get("points", 0) >= 0 else "⚠"} {item.get("reason", "")} ({item.get("points", 0):+d})'
                      for item in values['quality_details'])
     lines.extend(['', format_diagnostic(values)])
+    if candidate.media_type == 'ImagePost':
+        from core.image_post import candidate_plan
+        try:
+            plan = candidate_plan(candidate)
+            lines += ['', '图文合成：这不是网页原生视频，视频真实性分数不代表图片序列的完整性。',
+                      f'图片：{len(plan["images"])} 张（保持原顺序）',
+                      f'默认展示：每张 {plan["slide_seconds"]:g} 秒，可在下方调整',
+                      '配乐：' + ('已发现，合成时循环或裁切' if plan['audio'] else '未发现，生成静音视频')]
+        except ValueError:
+            lines.append('图文序列未通过关联检查，请重新查找。')
     return Redactor(candidate.request_context.headers, [candidate.url, candidate.final_url]).redact(diagnostic_text('\n'.join(lines)))
 
 
@@ -289,6 +299,20 @@ class DiscoveryDialog(QDialog):
         self.track_selector = TrackSelector()
         self.detail_tabs.addTab(self.track_selector, '音轨与字幕')
         result_layout.addWidget(self.detail_tabs, 1)
+        self.image_post_options = QWidget()
+        image_options = QHBoxLayout(self.image_post_options)
+        image_options.setContentsMargins(0, 0, 0, 0)
+        image_options.addWidget(QLabel('图文合成为 MP4 · 每张图片展示'))
+        self.image_seconds = QDoubleSpinBox()
+        self.image_seconds.setRange(.5, 30)
+        self.image_seconds.setSingleStep(.5)
+        self.image_seconds.setValue(3)
+        self.image_seconds.setSuffix(' 秒')
+        image_options.addWidget(self.image_seconds)
+        image_options.addWidget(QLabel('保持比例，有配乐时循环或裁切至合成时长'))
+        image_options.addStretch()
+        self.image_post_options.hide()
+        result_layout.addWidget(self.image_post_options)
         self.trace = ResolverTracePanel(self)
         result_layout.addWidget(self.trace)
         splitter.addWidget(result_panel)
@@ -603,7 +627,14 @@ class DiscoveryDialog(QDialog):
             self.worker.submit('dom', snapshot)
 
     def _resolve_page(self):
-        if self._closing or not self._listening or not self._page_loaded:
+        from core.image_post import work_id_from_url
+        page_url = self.page.url().toString()
+        # 抖音 SPA 可已显示当前图文，但仍有后台资源使 loadFinished 不到达。
+        # 仅接受本导航中已由 _dom 校验时间戳和来源 URL 的明确作品数据。
+        photo_document_ready = (self._document_ready and bool(work_id_from_url(page_url))
+                                and self._last_dom.get('page_url') == page_url
+                                and bool(self._last_dom.get('image_post_data')))
+        if self._closing or not self._listening or not (self._page_loaded or photo_document_ready):
             return
         snapshot = deepcopy(self._last_dom)
         snapshot['resolver_attempted_urls'] = list(self._fetch_tried)
@@ -750,7 +781,7 @@ class DiscoveryDialog(QDialog):
 
     def _visible_candidates(self):
         return [candidate for candidate in self._candidates
-                if self.include_low.isChecked() or candidate.confidence >= 40]
+                if self.include_low.isChecked() or candidate.confidence >= 40 or candidate.media_type == 'ImagePost']
 
     def _candidate_allowed(self, candidate):
         return is_verified_resolver(candidate) or not ({candidate.url, candidate.final_url, candidate.original_url}
@@ -872,7 +903,8 @@ class DiscoveryDialog(QDialog):
                         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                     item.setCheckState(Qt.CheckState.Checked if group.selected else Qt.CheckState.Unchecked)
                 self.table.setItem(row, column, item)
-            self.table.setRowHidden(row, candidate.confidence < 40 and not self.include_low.isChecked())
+            self.table.setRowHidden(row, candidate.confidence < 40 and not self.include_low.isChecked()
+                                   and candidate.media_type != 'ImagePost')
             choices = self._choices_for_group(group)
             self.table.removeCellWidget(row, 2)
             if len(choices) > 1:
@@ -937,7 +969,7 @@ class DiscoveryDialog(QDialog):
                                 lifecycle_status=candidate_state_text(candidate),
                                 unavailable_reasons=[redactor.redact(reason) for reason in candidate.unavailable_reasons])
             card.set_selected(candidate.id == self._selected_id)
-            card.setVisible(candidate.confidence >= 40 or self.include_low.isChecked())
+            card.setVisible(candidate.confidence >= 40 or self.include_low.isChecked() or candidate.media_type == 'ImagePost')
         # 新建卡片也按分组顺序插入；收起只改变可见性，不删除候选和卡片。
         position = 0
         for tier, header in enumerate([*self._confidence_headers, self.include_low]):
@@ -1097,6 +1129,8 @@ class DiscoveryDialog(QDialog):
         if rows:
             self._selected_id = self.table.item(rows[0].row(), 0).data(Qt.ItemDataRole.UserRole)
         candidate = self.selected_candidate()
+        if hasattr(self, 'image_post_options'):
+            self.image_post_options.setVisible(bool(candidate and candidate.media_type == 'ImagePost'))
         if hasattr(self, 'track_selector'):
             self.track_selector.set_candidate(candidate)
         for candidate_id, card in getattr(self, '_candidate_cards', {}).items():
@@ -1164,6 +1198,13 @@ class DiscoveryDialog(QDialog):
             reason = '；'.join(candidate.unavailable_reasons) if candidate else '请先选择媒体候选'
             self.status_label.setText(Redactor(candidate.request_context.headers, [candidate.url]).redact(reason) if candidate else reason)
             return
+        if candidate.media_type == 'ImagePost':
+            from core.image_post import candidate_plan, with_slide_seconds
+            try:
+                candidate.metadata['image_post'] = with_slide_seconds(candidate_plan(candidate), self.image_seconds.value())
+            except ValueError as error:
+                self.status_label.setText(str(error))
+                return
         if not self._confirm_medium([candidate]):
             return
         try:
@@ -1178,6 +1219,24 @@ class DiscoveryDialog(QDialog):
         self.close()
 
     def _confirm_medium(self, candidates):
+        photos = [candidate for candidate in candidates if candidate.media_type == 'ImagePost']
+        if photos:
+            from core.image_post import candidate_plan
+            summaries = []
+            for candidate in photos:
+                try:
+                    plan = candidate_plan(candidate)
+                except ValueError:
+                    return False
+                audio = '有配乐，将循环或裁切至视频时长' if plan['audio'] else '未发现配乐，将生成静音 MP4'
+                summaries.append(f'作品 {plan["work_id"]}：{len(plan["images"])} 张图片，'
+                                 f'每张 {plan["slide_seconds"]:g} 秒，合计 {len(plan["images"]) * plan["slide_seconds"]:g} 秒；{audio}。')
+            answer = QMessageBox.question(self, '确认图文合成为 MP4', '\n'.join(summaries)
+                + '\n\n这是新合成的视频，不是网页原生视频。将保持图片顺序和比例；每张图片和最终 MP4 均需验证通过。继续？',
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+            if answer != QMessageBox.StandardButton.Yes:
+                return False
+        candidates = [candidate for candidate in candidates if candidate.media_type != 'ImagePost']
         medium = [candidate for candidate in candidates if candidate.requires_confirmation]
         if not medium:
             return True

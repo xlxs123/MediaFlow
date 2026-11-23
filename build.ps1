@@ -66,7 +66,7 @@ foreach ($license in Get-ChildItem -LiteralPath (Join-Path $resources 'licenses'
 }
 foreach ($document in @('LICENSE', 'THIRD_PARTY_NOTICES.md', 'LOCAL_ROLLBACK.md',
     'MEDIAFLOW_LIBRARY.md', 'MEDIAFLOW_TOOLS.md', 'MEDIAFLOW_BATCH_IMPORT.md',
-    'MEDIAFLOW_WEBVIEW2.md', 'MEDIAFLOW_RECOVERY.md', 'MEDIAFLOW_TRACKS.md', 'MEDIAFLOW_STORAGE.md')) {
+    'MEDIAFLOW_WEBVIEW2.md', 'MEDIAFLOW_RECOVERY.md', 'MEDIAFLOW_TRACKS.md', 'MEDIAFLOW_STORAGE.md', 'DOUYIN_IMAGEPOST.md')) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $document) -Destination $outputRoot
 }
 $identity = Join-Path $evidenceRoot 'runtime-identity.json'

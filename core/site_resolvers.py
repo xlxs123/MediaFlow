@@ -44,7 +44,10 @@ class SiteResolver(ABC):
 
 class ResolverRegistry:
     def __init__(self, resolvers=None):
-        self.resolvers = list(resolvers) if resolvers is not None else [RouVideoResolver()]
+        if resolvers is None:
+            from core.douyin_image_post import DouyinImagePostResolver
+            resolvers = [RouVideoResolver(), DouyinImagePostResolver()]
+        self.resolvers = list(resolvers)
 
     def register(self, resolver):
         if not isinstance(resolver, SiteResolver):

@@ -102,7 +102,8 @@ def main():
     organization_check = '--organization-check' in sys.argv
     storage_check = '--storage-check' in sys.argv
     migration_check = '--migration-check' in sys.argv
-    if smoke or discovery_smoke or resolver_smoke or batch_smoke or rou_current_smoke or mediaflow_smoke or browser_environment_smoke or webview2_smoke or webview2_live or browser_profile_smoke or browser_profile_stage or browser_capture_smoke or recovery_acceptance or tool_startup_check or library_check or batch_import_check or tracks_check or organization_check or storage_check or migration_check:
+    image_post_check = '--image-post-check' in sys.argv
+    if smoke or discovery_smoke or resolver_smoke or batch_smoke or rou_current_smoke or mediaflow_smoke or browser_environment_smoke or webview2_smoke or webview2_live or browser_profile_smoke or browser_profile_stage or browser_capture_smoke or recovery_acceptance or tool_startup_check or library_check or batch_import_check or tracks_check or organization_check or storage_check or migration_check or image_post_check:
         os.environ.setdefault('QT_QPA_PLATFORM', 'windows' if '--native-smoke' in sys.argv else 'offscreen')
         # 仅测试关闭 GPU 加速，保留 Chromium sandbox、TLS 和网页安全策略。
         os.environ.setdefault('QTWEBENGINE_CHROMIUM_FLAGS', '--disable-gpu')
@@ -118,6 +119,9 @@ def main():
 
     app = QApplication(sys.argv)
     configure_app(app)
+    if image_post_check:
+        from tests.image_post_acceptance import run_image_post_acceptance
+        return run_image_post_acceptance(app, sys.argv)
     if migration_check:
         from tests.migration_acceptance import run_migration_acceptance
         return run_migration_acceptance(app, sys.argv)
