@@ -8,7 +8,7 @@
 
 - 本地源码分支：`local/no-sign-rollback-20261123`。
 - 版本：`2.1.0+local.nosign.20261123`。
-- 实际程序：`G:/create program-codex/MediaFlow-local-nosign-20261123/MediaFlow.exe`。
+- 实际程序：`%WORKSPACE%/MediaFlow-local-nosign-20261123/MediaFlow.exe`。
 - 实际构建：`20261123T071043Z-c9ddb58718b3`。
 - 构建方式：PyInstaller 6.22.3、PySide6 6.11.2，One-folder；携带整个目录使用。
 - 桌面入口：`通用下载器（无签名本地版）.lnk`，已重新读取并核对目标。

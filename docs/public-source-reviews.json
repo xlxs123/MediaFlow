@@ -303,16 +303,10 @@
     },
     {
       "path": "tests/test_brand_migration.py",
-      "sha256": "840cb6d85c0cd31f2ffddec51f955d4795d737ddddd2b11626d27adbd28827f6",
+      "sha256": "e013781d93c3712ecb58f59efab58ddbcff540f3ba7e35b36596480ab4cabf17",
       "classification": "synthetic_test_data",
-      "reviewed_by": "Codex source disclosure review",
-      "reason": "复核 legacy 配置在 TemporaryDirectory 中构造，Cookie 是禁止自动导入的单测字段。 主代理复核新版本路径改为 APP_VERSION 或结构门禁异常契约修正，原有合成测试来源不变。",
-      "reviewed_lines": [
-        29
-      ],
-      "reviewed_rules": [
-        "credential_literal"
-      ]
+      "reviewed_by": "Codex unsigned ImagePost source disclosure review 2026-12-18",
+      "reason": "复核整文件：Cookie must-not-migrate 为临时配置迁移拒绝测试的合成哨兵；仅改用 DATA_VERSION，不包含用户数据或真实凭据。"
     },
     {
       "path": "tests/test_browser_controls.py",
@@ -1482,7 +1476,30 @@
       "reviewed_rules": [
         "private_key_generation"
       ]
+    },
+    {
+      "path": "tests/test_douyin_image_post.py",
+      "sha256": "b5359a8d21e8ae41c336a974174d13c973c7229222f8581388710110abea83cc",
+      "classification": "synthetic_test_data",
+      "reviewed_by": "Codex unsigned ImagePost source disclosure review 2026-12-18",
+      "reason": "复核整文件：example.test CDN、SYNTHETIC 签名、synthetic-api/image-cookie 及 Bearer synthetic-api 均为解析器隔离和请求头保护的合成夹具；不访问真实会话。"
+    },
+    {
+      "path": "tests/test_local_nosign.py",
+      "sha256": "73c18eb6af2f4b73c8c4c746248f29e1effc67977a4326d402681b4cbd554f9d",
+      "classification": "synthetic_test_data",
+      "reviewed_by": "Codex unsigned ImagePost source disclosure review 2026-12-18",
+      "reason": "复核整文件：媒体地址查询参数仅用于证明移除软件更新功能不影响媒体签名地址的合成断言；使用临时目录和 Mock，无真实令牌或用户数据。"
     }
   ],
-  "baseline_note": "The index snapshot records the original review baseline; each explicitly reviewed current file is bound by its own SHA-256."
+  "baseline_note": "The index snapshot records the original review baseline; each explicitly reviewed current file is bound by its own SHA-256.",
+  "additional_review": {
+    "date": "2026-12-18",
+    "paths": [
+      "tests/test_brand_migration.py",
+      "tests/test_douyin_image_post.py",
+      "tests/test_local_nosign.py"
+    ],
+    "scope": "Exact SHA-256 bound updates for the three changed/new synthetic test files; previous initial index snapshot is historical, not the current index identity."
+  }
 }

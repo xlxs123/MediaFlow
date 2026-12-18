@@ -4,7 +4,7 @@
 
 ## 程序与使用方式
 
-- 新程序：`G:\create program-codex\MediaFlow-imagepost-nosign-20261123-r2\MediaFlow.exe`，需保留整个发布目录。
+- 新程序：`%WORKSPACE%\MediaFlow-imagepost-nosign-20261123-r2\MediaFlow.exe`，需保留整个发布目录。
 - 在“自动查找媒体”打开具体作品，选择 `ImagePost` 图文方案，调整每图展示时间，再确认并加入现有下载队列。
 - 默认每图 3 秒，可调 0.5–30 秒；配乐循环或裁切至合成时长，无配乐生成静音视频。该时间轴是用户选择的合成方案，不冒充原站原生视频时长。
 - 图片按原顺序、保持比例、不裁剪，画布长边最多 1920 像素；输出 H.264/AAC MP4。
